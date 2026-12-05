@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
-# Detached launcher for the tiny always-on-top servers resource control panel.
+# Detached launcher for the tiny always-on-top agentmon panel.
 set -euo pipefail
 
 SERVE_ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 DEBUG_LOG="${DEBUG_LOG:-$SERVE_ROOT_DIR/debug.log}"
 PID_FILE="${SERVE_ROOT_DIR}/.serve-headless.pid"
 HEADLESS_LOG="${SERVE_ROOT_DIR}/serve-headless.log"
-LABEL="com.et.servers-resource-control"
-LEGACY_LABEL="com.et.pc-resource-monitor"
+LABEL="com.et.agentmon"
+LEGACY_LABEL="com.et.servers-resource-control"
+LEGACY_LABEL_OLD="com.et.pc-resource-monitor"
 APP_DIR_NAME="$(basename "$SERVE_ROOT_DIR")"
 
 sanitize_log_line() {
@@ -46,6 +47,9 @@ stop_app() {
   local pids
   pids="$(pgrep -f "/${APP_DIR_NAME}/node_modules/electron/dist/Electron.app/Contents/MacOS/Electron" 2>/dev/null || true)"
   if [[ -z "$pids" ]]; then
+    pids="$(pgrep -f '/servers-resource-control/node_modules/electron/dist/Electron.app/Contents/MacOS/Electron' 2>/dev/null || true)"
+  fi
+  if [[ -z "$pids" ]]; then
     pids="$(pgrep -f '/pc-resource-monitor/node_modules/electron/dist/Electron.app/Contents/MacOS/Electron' 2>/dev/null || true)"
   fi
   if [[ -n "$pids" ]]; then
@@ -66,8 +70,10 @@ stop_app() {
     rm -f "$PID_FILE"
   fi
   pkill -f "/${APP_DIR_NAME}/node_modules/electron" 2>/dev/null || true
+  pkill -f "/servers-resource-control/node_modules/electron" 2>/dev/null || true
   pkill -f "/pc-resource-monitor/node_modules/electron" 2>/dev/null || true
   pkill -f "electron .*${APP_DIR_NAME}" 2>/dev/null || true
+  pkill -f "electron .*servers-resource-control" 2>/dev/null || true
   pkill -f "electron .*pc-resource-monitor" 2>/dev/null || true
   sleep 0.5
 }
@@ -123,7 +129,9 @@ EOF
 </plist>
 EOF
   launchctl bootout "gui/$(id -u)/${LEGACY_LABEL}" 2>/dev/null || true
+  launchctl bootout "gui/$(id -u)/${LEGACY_LABEL_OLD}" 2>/dev/null || true
   rm -f "$HOME/Library/LaunchAgents/${LEGACY_LABEL}.plist"
+  rm -f "$HOME/Library/LaunchAgents/${LEGACY_LABEL_OLD}.plist"
   launchctl bootout "gui/$(id -u)/${LABEL}" 2>/dev/null || true
   launchctl bootstrap "gui/$(id -u)" "$plist"
   launchctl enable "gui/$(id -u)/${LABEL}" 2>/dev/null || true
@@ -135,7 +143,10 @@ uninstall_login() {
   local plist="$HOME/Library/LaunchAgents/${LABEL}.plist"
   launchctl bootout "gui/$(id -u)/${LABEL}" 2>/dev/null || true
   launchctl bootout "gui/$(id -u)/${LEGACY_LABEL}" 2>/dev/null || true
-  rm -f "$plist" "$HOME/Library/LaunchAgents/${LEGACY_LABEL}.plist"
+  launchctl bootout "gui/$(id -u)/${LEGACY_LABEL_OLD}" 2>/dev/null || true
+  rm -f "$plist"
+  rm -f "$HOME/Library/LaunchAgents/${LEGACY_LABEL}.plist"
+  rm -f "$HOME/Library/LaunchAgents/${LEGACY_LABEL_OLD}.plist"
   append_debug_log "removed login agent ${LABEL}"
   echo "Login auto-start removed"
 }
@@ -193,7 +204,7 @@ npm run build >>"$DEBUG_LOG" 2>&1
 
 if is_running; then
   append_debug_log "already running"
-  echo "servers-resource-control already running"
+  echo "agentmon already running"
   exit 0
 fi
 

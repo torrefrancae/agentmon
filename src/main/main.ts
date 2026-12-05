@@ -31,13 +31,17 @@ import type { HostId } from "@src/shared/hosts";
 
 function migrateLegacyUserData(): void {
   const appData = app.getPath("appData");
-  const legacy = path.join(appData, "pc-resource-monitor");
   const next = app.getPath("userData");
-  if (legacy === next || !fs.existsSync(legacy) || fs.existsSync(next)) return;
-  try {
-    fs.cpSync(legacy, next, { recursive: true });
-  } catch {
-    /* keep going with defaults if migrate fails */
+  if (fs.existsSync(next)) return;
+  for (const name of ["servers-resource-control", "pc-resource-monitor"]) {
+    const legacy = path.join(appData, name);
+    if (legacy === next || !fs.existsSync(legacy)) continue;
+    try {
+      fs.cpSync(legacy, next, { recursive: true });
+      return;
+    } catch {
+      /* try next legacy folder */
+    }
   }
 }
 
@@ -158,7 +162,7 @@ function createTray(): void {
   const iconPath = path.join(__dirname, "../../assets/tray.png");
   const img = nativeImage.createFromPath(iconPath);
   tray = new Tray(img.isEmpty() ? nativeImage.createEmpty() : img);
-  tray.setToolTip("Servers resource control");
+  tray.setToolTip("agentmon");
   tray.setContextMenu(
     Menu.buildFromTemplate([
       {
