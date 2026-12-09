@@ -196,6 +196,36 @@
           <button type="button" class="action-option chip-warn" data-host-action="restart">
             restart
           </button>
+          <button
+            type="button"
+            class="action-option"
+            data-host-action="screen-off"
+            title="Backlight off. A key lights the warning for 1 minute. Window key leaves screen off."
+            aria-pressed="false"
+          >
+            screen off
+          </button>
+          <button
+            type="button"
+            class="action-option"
+            data-host-action="screen-on"
+            title="Turn the screen on and keep it on"
+            aria-pressed="false"
+          >
+            screen on
+          </button>
+          <button
+            type="button"
+            class="action-option span-2"
+            data-host-action="screen-auto"
+            title="Turn the screen off 1 minute after the keyboard is touched"
+            aria-pressed="false"
+          >
+            screen auto
+          </button>
+          <p class="action-modal-hint">
+            screen off cuts the backlight. a key lights the warning for 1 minute, then the panel goes dark again. window key leaves screen off. screen auto turns the display off 1 minute after the keyboard is touched
+          </p>
         </div>
       </div>
     </div>

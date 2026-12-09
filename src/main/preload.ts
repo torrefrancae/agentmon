@@ -9,6 +9,16 @@ type SleepResult = {
   skipped?: boolean;
 };
 
+type DisplayMode = "off" | "on" | "auto";
+
+type DisplayResult = {
+  id: string;
+  label: string;
+  ok: boolean;
+  mode?: DisplayMode | null;
+  error?: string;
+};
+
 type ScheduleHostState = {
   id: string;
   label: string;
@@ -57,6 +67,10 @@ contextBridge.exposeInMainWorld("pcMonitor", {
     ipcRenderer.invoke("set-always-on-top", next, persist),
   sleepHost: (id: HostId): Promise<SleepResult> =>
     ipcRenderer.invoke("sleep-host", id),
+  getDisplayMode: (id: HostId): Promise<DisplayResult> =>
+    ipcRenderer.invoke("get-display-mode", id),
+  setDisplayMode: (id: HostId, mode: DisplayMode): Promise<DisplayResult> =>
+    ipcRenderer.invoke("set-display-mode", id, mode),
   sleepAll: (): Promise<SleepResult[]> => ipcRenderer.invoke("sleep-all"),
   restartHost: (id: HostId): Promise<SleepResult> =>
     ipcRenderer.invoke("restart-host", id),

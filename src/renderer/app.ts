@@ -54,6 +54,16 @@ type SleepResult = {
   skipped?: boolean;
 };
 
+type DisplayMode = "off" | "on" | "auto";
+
+type DisplayResult = {
+  id: string;
+  label: string;
+  ok: boolean;
+  mode?: DisplayMode | null;
+  error?: string;
+};
+
 type ScheduleHostState = {
   id: string;
   label: string;
@@ -78,6 +88,8 @@ type PcMonitorApi = {
   setAlwaysOnTop: (next: boolean, persist?: boolean) => Promise<boolean>;
   sleepHost: (id: string) => Promise<SleepResult>;
   sleepAll: () => Promise<SleepResult[]>;
+  getDisplayMode: (id: string) => Promise<DisplayResult>;
+  setDisplayMode: (id: string, mode: DisplayMode) => Promise<DisplayResult>;
   restartHost: (id: string) => Promise<SleepResult>;
   restartAll: () => Promise<SleepResult[]>;
   getAutoSleepSchedule: () => Promise<ScheduleState>;
@@ -109,6 +121,8 @@ const pendingSleepIds = new Set<string>();
 let sleepAllPending = false;
 let timerEditOpen = false;
 let hostModalTarget: { id: string; label: string } | null = null;
+let displayProbe = 0;
+const displayModes = new Map<string, DisplayMode>();
 
 function markSleepPending(id: string): void {
   pendingSleepIds.add(id);
@@ -259,7 +273,7 @@ function renderHost(host: HostMetrics): string {
     : host.error || host.label;
   const action = isFleet
     ? `<span class="chip chip-avail" title="Availability">${host.onlineCount || 0}/${host.hostCount || 0}</span>`
-    : `<button type="button" class="chip chip-host" data-host="${host.id}" title="Power options for ${host.label}"${waiting ? " disabled" : ""}>${waiting ? "..." : "power"}</button>`;
+    : `<button type="button" class="chip chip-host" data-host="${host.id}" title="Power and screen for ${host.label}"${waiting ? " disabled" : ""}>${waiting ? "..." : "power"}</button>`;
   const meters = [
     meterRow(
       "cpu",
@@ -585,6 +599,21 @@ function closeHostMenu(): void {
   closeModal("host-modal", "");
 }
 
+function isDisplayMode(value: string | null | undefined): value is DisplayMode {
+  return value === "off" || value === "on" || value === "auto";
+}
+
+function paintDisplayMode(mode: DisplayMode | null): void {
+  for (const key of ["off", "on", "auto"] as const) {
+    const btn = document.querySelector<HTMLButtonElement>(
+      `[data-host-action="screen-${key}"]`,
+    );
+    const on = mode === key;
+    btn?.classList.toggle("chip-active", on);
+    btn?.setAttribute("aria-pressed", String(on));
+  }
+}
+
 function openHostMenu(id: string, label: string): void {
   closeModal("global-modal", "global-toggle");
   closeModal("app-modal", "app-toggle");
@@ -592,8 +621,20 @@ function openHostMenu(id: string, label: string): void {
   const modal = document.getElementById("host-modal");
   const title = document.getElementById("host-modal-title");
   if (title) title.textContent = label;
+  paintDisplayMode(displayModes.get(id) ?? null);
   modal?.classList.add("is-open");
   modal?.removeAttribute("hidden");
+  const probe = ++displayProbe;
+  void window.pcMonitor.getDisplayMode(id).then((result) => {
+    if (probe !== displayProbe || !result.ok) return;
+    if (!isDisplayMode(result.mode)) {
+      displayModes.delete(id);
+      if (hostModalTarget?.id === id) paintDisplayMode(null);
+      return;
+    }
+    displayModes.set(id, result.mode);
+    if (hostModalTarget?.id === id) paintDisplayMode(result.mode);
+  });
 }
 
 async function requestSleep(id: string, label: string): Promise<void> {
@@ -619,6 +660,25 @@ async function requestSleep(id: string, label: string): Promise<void> {
     setFoot(`${label} sleep failed`);
     window.alert(`${label} sleep failed: ${result.error || "unknown error"}`);
   }
+}
+
+async function requestDisplay(id: string, label: string, mode: DisplayMode): Promise<void> {
+  displayProbe += 1;
+  const foot =
+    mode === "auto" ? `${label} screen auto...` : `${label} screen ${mode}...`;
+  setFoot(foot);
+  const result = await window.pcMonitor.setDisplayMode(id, mode);
+  if (result.ok) {
+    displayModes.set(id, mode);
+    setFoot(
+      mode === "auto"
+        ? `${label} screen auto, off 1 min after keyboard`
+        : `${label} screen ${mode}`,
+    );
+    return;
+  }
+  setFoot(`${label} screen ${mode} failed`);
+  window.alert(`${label} screen ${mode} failed: ${result.error || "unknown error"}`);
 }
 
 async function requestRestart(id: string, label: string): Promise<void> {
@@ -1065,6 +1125,9 @@ document.getElementById("host-modal")?.addEventListener("click", (event) => {
   closeHostMenu();
   if (action === "sleep") void requestSleep(id, label);
   else if (action === "restart") void requestRestart(id, label);
+  else if (action === "screen-off") void requestDisplay(id, label, "off");
+  else if (action === "screen-on") void requestDisplay(id, label, "on");
+  else if (action === "screen-auto") void requestDisplay(id, label, "auto");
 });
 
 applyTheme(readTheme());

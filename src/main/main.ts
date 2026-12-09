@@ -16,6 +16,7 @@ import {
   saveAlwaysOnTop,
   trackWindowState,
 } from "@src/main/window-state";
+import { getDisplayMode, setDisplayMode, type DisplayMode } from "@src/main/display";
 import { sleepHost, sleepHosts } from "@src/main/sleep";
 import { restartHost, restartHosts } from "@src/main/restart";
 import {
@@ -264,6 +265,11 @@ app.whenReady().then(() => {
     },
   );
   ipcMain.handle("sleep-host", async (_event, id: HostId) => sleepHost(id));
+  ipcMain.handle("get-display-mode", async (_event, id: HostId) => getDisplayMode(id));
+  ipcMain.handle(
+    "set-display-mode",
+    async (_event, id: HostId, mode: DisplayMode) => setDisplayMode(id, mode),
+  );
   ipcMain.handle("sleep-all", async () => sleepHosts());
   ipcMain.handle("restart-host", async (_event, id: HostId) => restartHost(id));
   ipcMain.handle("restart-all", async () => restartHosts());
